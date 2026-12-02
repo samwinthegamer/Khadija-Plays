@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Polka-Dot Quest: 2D Pixel Platformer & Beat 'Em Up</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #161822;
+    color: #f4f1ea;
+    font-family: 'Courier New', Courier, monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+  #game-wrapper {
+    position: relative;
+    border: 4px solid #3c425c;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75);
+    background: #d8dfd6;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    width: 960px;
+    height: 540px;
+    max-width: 100vw;
+    max-height: 75vh;
+  }
+  #controls-bar {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    justify-content: center;
+    font-size: 13px;
+    background: #232736;
+    padding: 10px 18px;
+    border-radius: 6px;
+    border: 2px solid #3c425c;
+  }
+  .key-badge {
+    background: #3c425c;
+    color: #ff9ec7;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-weight: bold;
+    border-bottom: 2px solid #161822;
+  }
+  #touch-controls {
+    display: none;
+    width: 100%;
+    max-width: 960px;
+    justify-content: space-between;
+    padding: 10px 20px;
+    margin-top: 8px;
+  }
+  @media (pointer: coarse) {
+    #touch-controls {
+      display: flex;
+    }
+  }
+  .touch-btn {
+    background: rgba(60, 66, 92, 0.85);
+    color: #fff;
+    border: 2px solid #ff9ec7;
+    border-radius: 8px;
+    padding: 12px 18px;
+    font-family: inherit;
+    font-weight: bold;
+    font-size: 15px;
+    active: background: #ff9ec7;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <canvas id="gameCanvas" width="640" height="360"></canvas>
+</div>
+
+<div id="controls-bar">
+  <span><span class="key-badge">A / D</span> or <span class="key-badge">◀ / ▶</span> Move</span>
+  <span><span class="key-badge">W / SPACE</span> Jump (Double Jump!)</span>
+  <span><span class="key-badge">Z / J</span> Bow Jab &amp; 3-Hit Combo</span>
+  <span><span class="key-badge">X / K</span> Hat Spin Attack</span>
+  <span><span class="key-badge">R</span> Restart</span>
+</div>
+
+<div id="touch-controls">
+  <div>
+    <button class="touch-btn" id="btn-left">◀</button>
+    <button class="touch-btn" id="btn-right">▶</button>
+  </div>
+  <div>
+    <button class="touch-btn" id="btn-jump">JUMP</button>
+    <button class="touch-btn" id="btn-atk">PUNCH</button>
+    <button class="touch-btn" id="btn-spin">SPIN</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+// Load protagonist pixel portrait
+const portraitImg = new Image();
+portraitImg.src = "data:image/png;base64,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";
+
+// Simple Web Audio retro synthesizer
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+function playTone(freq, type, duration, vol = 0.08, slideTo = null) {
+  try {
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slideTo) {
+      osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + duration);
+    }
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch (e) {}
+}
+
+const sfx = {
+  jump: () => playTone(260, 'square', 0.14, 0.07, 520),
+  coin: () => { playTone(880, 'sine', 0.08, 0.07); setTimeout(() => playTone(1180, 'sine', 0.14, 0.07), 60); },
+  punch: () => playTone(180, 'triangle', 0.09, 0.1, 70),
+  spin: () => playTone(340, 'sawtooth', 0.22, 0.06, 620),
+  hit: () => playTone(120, 'sawtooth', 0.18, 0.11, 45),
+  hurt: () => playTone(220, 'sawtooth', 0.28, 0.12, 85),
+  key: () => { playTone(523, 'square', 0.1, 0.08); setTimeout(() => playTone(659, 'square', 0.1, 0.08), 90); setTimeout(() => playTone(784, 'square', 0.2, 0.08), 180); },
+  win: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 'square', 0.16, 0.08), i * 110)); }
+};
+
+// Game state
+const STATE_TITLE = 0;
+const STATE_PLAYING = 1;
+const STATE_VICTORY = 2;
+const STATE_GAMEOVER = 3;
+let gameState = STATE_TITLE;
+
+// Input handling
+const keys = {};
+const justPressed = {};
+window.addEventListener('keydown', (e) => {
+  const code = e.code;
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(code)) e.preventDefault();
+  if (!keys[code]) justPressed[code] = true;
+  keys[code] = true;
+
+  if (gameState === STATE_TITLE && (code === 'Enter' || code === 'Space' || code === 'KeyZ')) {
+    startGame();
+  } else if ((gameState === STATE_VICTORY || gameState === STATE_GAMEOVER) && (code === 'KeyR' || code === 'Enter' || code === 'Space')) {
+    startGame();
+  } else if (gameState === STATE_PLAYING && code === 'KeyR') {
+    startGame();
+  }
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+// Touch bindings
+function bindTouch(id, code) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (!keys[code]) justPressed[code] = true;
+    keys[code] = true;
+    if (gameState !== STATE_PLAYING) startGame();
+  });
+  el.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    keys[code] = false;
+  });
+}
+bindTouch('btn-left', 'ArrowLeft');
+bindTouch('btn-right', 'ArrowRight');
+bindTouch('btn-jump', 'Space');
+bindTouch('btn-atk', 'KeyZ');
+bindTouch('btn-spin', 'KeyX');
+
+// Camera & Screen Shake
+let cameraX = 0;
+let shakeTimer = 0;
+let shakeIntensity = 0;
+function triggerShake(duration, intensity) {
+  shakeTimer = duration;
+  shakeIntensity = intensity;
+}
+
+// Particles & Floating Text
+let particles = [];
+let floatingTexts = [];
+function spawnParticles(x, y, color, count = 8, speed = 2.5) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = (0.4 + Math.random() * 0.8) * speed;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd - 1,
+      size: 2 + Math.floor(Math.random() * 3),
+      color,
+      life: 18 + Math.floor(Math.random() * 14)
+    });
+  }
+}
+function spawnText(x, y, text, color = '#fff') {
+  floatingTexts.push({ x, y, text, color, life: 42 });
+}
+
+// Level Geometry & Entities
+const LEVEL_WIDTH = 2850;
+const GROUND_Y = 300;
+
+let platforms = [];
+let coins = [];
+let enemies = [];
+let props = []; // decorative potted plants, clouds
+let keyItem = null;
+let exitDoor = null;
+
+// Beat 'em up wave zones (locks camera until cleared!)
+let ambushZones = [];
+let activeAmbush = null;
+
+// Protagonist object
+let player = {};
+
+function resetPlayer() {
+  player = {
+    x: 60,
+    y: 220,
+    w: 24,
+    h: 34,
+    vx: 0,
+    vy: 0,
+    facing: 1, // 1 = right, -1 = left
+    onGround: false,
+    jumpsLeft: 2,
+    hp: 6,
+    maxHp: 6,
+    lives: 3,
+    coins: 0,
+    score: 0,
+    hasKey: false,
+    invulnTimer: 0,
+    // Beat 'em up combat state
+    attackTimer: 0,
+    attackType: 0, // 0: none, 1: jab, 2: bow-swipe, 3: uppercut, 4: hat-spin
+    comboStep: 0,
+    comboResetTimer: 0,
+    attackHitIds: new Set(),
+    animFrame: 0,
+    animTimer: 0
+  };
+}
+
+function buildLevel() {
+  platforms = [
+    // Main ornate rug floor segments with gaps
+    { x: 0, y: GROUND_Y, w: 620, h: 60, type: 'rug' },
+    { x: 690, y: GROUND_Y, w: 680, h: 60, type: 'rug' },
+    { x: 1450, y: GROUND_Y, w: 640, h: 60, type: 'rug' },
+    { x: 2160, y: GROUND_Y, w: 690, h: 60, type: 'rug' },
+
+    // Elevated turquoise rug platforms
+    { x: 180, y: 225, w: 120, h: 18, type: 'floating_rug' },
+    { x: 360, y: 175, w: 110, h: 18, type: 'floating_rug' },
+    { x: 540, y: 215, w: 110, h: 18, type: 'floating_rug' },
+
+    // Section 2 platforms
+    { x: 780, y: 220, w: 130, h: 18, type: 'floating_rug' },
+    { x: 960, y: 165, w: 120, h: 18, type: 'floating_rug' },
+    { x: 1150, y: 215, w: 130, h: 18, type: 'floating_rug' },
+
+    // Section 3 platforms
+    { x: 1520, y: 220, w: 115, h: 18, type: 'floating_rug' },
+    { x: 1690, y: 160, w: 125, h: 18, type: 'floating_rug' },
+    { x: 1880, y: 210, w: 125, h: 18, type: 'floating_rug' },
+
+    // Final stretch platforms before door
+    { x: 2240, y: 220, w: 120, h: 18, type: 'floating_rug' },
+    { x: 2430, y: 170, w: 130, h: 18, type: 'floating_rug' }
+  ];
+
+  // Decorative potted plants & clouds inspired by the artwork
+  props = [
+    { x: 35, y: GROUND_Y - 26, type: 'plant_flower' },
+    { x: 405, y: 175 - 26, type: 'plant_leaf' },
+    { x: 715, y: GROUND_Y - 26, type: 'plant_flower' },
+    { x: 1230, y: 215 - 26, type: 'plant_leaf' },
+    { x: 1480, y: GROUND_Y - 26, type: 'plant_flower' },
+    { x: 1960, y: 210 - 26, type: 'plant_leaf' },
+    { x: 2630, y: GROUND_Y - 26, type: 'plant_flower' },
+    // Clouds
+    { x: 260, y: 75, type: 'cloud' },
+    { x: 640, y: 60, type: 'cloud' },
+    { x: 1050, y: 80, type: 'cloud' },
+    { x: 1420, y: 55, type: 'cloud' },
+    { x: 1820, y: 72, type: 'cloud' },
+    { x: 2260, y: 65, type: 'cloud' }
+  ];
+
+  // Pink retro coins
+  coins = [];
+  const coinArcs = [
+    [195, 195], [225, 195], [255, 195], [285, 195],
+    [375, 145], [405, 132], [435, 145],
+    [635, 245], [655, 232], [675, 245],
+    [800, 190], [835, 190], [870, 190],
+    [985, 135], [1015, 135], [1045, 135],
+    [1395, 240], [1415, 225], [1435, 240],
+    [1540, 190], [1575, 190], [1610, 190],
+    [1720, 130], [1750, 130], [1780, 130],
+    [2110, 240], [2130, 225], [2150, 240],
+    [2265, 190], [2300, 190], [2335, 190],
+    [2460, 140], [2495, 140], [2530, 140]
+  ];
+  coinArcs.forEach(([cx, cy]) => {
+    coins.push({ x: cx, y: cy, collected: false, bobOffset: Math.random() * Math.PI * 2 });
+  });
+
+  // Enemies: Clockwork Beetles, Grumpy Dust Bunnies, and Giant Toy Knights (Beat 'em up brawlers!)
+  enemies = [];
+  let eid = 1;
+  function addEnemy(type, x, y, patrolMin, patrolMax) {
+    if (type === 'beetle') {
+      enemies.push({
+        id: eid++, type, x, y, w: 26, h: 18, vx: -0.9, vy: 0,
+        hp: 2, maxHp: 2, patrolMin, patrolMax, facing: -1,
+        hurtTimer: 0, atkCooldown: 0, state: 'patrol', scoreVal: 100
+      });
+    } else if (type === 'brawler') {
+      enemies.push({
+        id: eid++, type, x, y, w: 28, h: 34, vx: 0, vy: 0,
+        hp: 4, maxHp: 4, patrolMin, patrolMax, facing: -1,
+        hurtTimer: 0, atkCooldown: 40, atkWindup: 0, state: 'chase', scoreVal: 250
+      });
+    } else if (type === 'boss_beetle') {
+      enemies.push({
+        id: eid++, type, x, y, w: 46, h: 36, vx: -1.1, vy: 0,
+        hp: 12, maxHp: 12, patrolMin, patrolMax, facing: -1,
+        hurtTimer: 0, atkCooldown: 50, atkWindup: 0, state: 'boss', scoreVal: 1000
+      });
+    }
+  }
+
+  // Open-level patrol enemies
+  addEnemy('beetle', 340, GROUND_Y - 18, 220, 560);
+  addEnemy('beetle', 510, GROUND_Y - 18, 350, 600);
+  addEnemy('brawler', 860, GROUND_Y - 34, 710, 1020);
+  addEnemy('beetle', 1000, 165 - 18, 965, 1065);
+  addEnemy('brawler', 1620, GROUND_Y - 34, 1470, 1800);
+  addEnemy('beetle', 1740, 160 - 18, 1695, 1800);
+  addEnemy('beetle', 2310, GROUND_Y - 18, 2180, 2450);
+
+  // Beat 'em up Ambush Zones (camera locks until wave defeated!)
+  ambushZones = [
+    {
+      id: 1,
+      triggerX: 1120,
+      lockLeft: 920,
+      lockRight: 1360,
+      cleared: false,
+      active: false,
+      spawns: [
+        { type: 'beetle', x: 1320, y: GROUND_Y - 18, min: 930, max: 1340 },
+        { type: 'brawler', x: 950, y: GROUND_Y - 34, min: 930, max: 1340 },
+        { type: 'brawler', x: 1330, y: GROUND_Y - 34, min: 930, max: 1340 }
+      ]
+    },
+    {
+      id: 2,
+      triggerX: 2520,
+      lockLeft: 2220,
+      lockRight: 2820,
+      cleared: false,
+      active: false,
+      spawns: [
+        { type: 'boss_beetle', x: 2740, y: GROUND_Y - 36, min: 2240, max: 2780 },
+        { type: 'beetle', x: 2260, y: GROUND_Y - 18, min: 2240, max: 2780 }
+      ]
+    }
+  ];
+
+  // Golden Key on elevated platform in Section 3
+  keyItem = {
+    x: 1745,
+    y: 122,
+    w: 16,
+    h: 24,
+    collected: false
+  };
+
+  // Exit Door at the far right
+  exitDoor = {
+    x: 2720,
+    y: GROUND_Y - 56,
+    w: 38,
+    h: 56
+  };
+
+  particles = [];
+  floatingTexts = [];
+  activeAmbush = null;
+  cameraX = 0;
+  window._spawnAmbushEnemy = addEnemy;
+}
+
+function startGame() {
+  resetPlayer();
+  buildLevel();
+  gameState = STATE_PLAYING;
+}
+
+// Physics & Collision Helpers
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function damagePlayer(amount, knockDir) {
+  if (player.invulnTimer > 0) return;
+  player.hp -= amount;
+  player.invulnTimer = 55;
+  player.vy = -4.2;
+  player.vx = knockDir * 3.5;
+  sfx.hurt();
+  triggerShake(10, 4);
+  spawnParticles(player.x + player.w/2, player.y + player.h/2, '#ff6b9d', 10);
+  spawnText(player.x, player.y - 10, `-${amount}`, '#ff4d6d');
+
+  if (player.hp <= 0) {
+    player.lives--;
+    if (player.lives > 0) {
+      player.hp = player.maxHp;
+      player.y = 140;
+      player.vy = 0;
+      if (!activeAmbush) player.x = Math.max(60, player.x - 120);
+      spawnText(player.x, player.y - 20, 'TRY AGAIN!', '#ffd166');
+    } else {
+      gameState = STATE_GAMEOVER;
+    }
+  }
+}
+
+// Update Loop
+let globalTick = 0;
+function update() {
+  globalTick++;
+
+  if (shakeTimer > 0) shakeTimer--;
+
+  // Update particles & floating texts regardless
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.14;
+    p.life--;
+  });
+  particles = particles.filter(p => p.life > 0);
+
+  floatingTexts.forEach(ft => {
+    ft.y -= 0.7;
+    ft.life--;
+  });
+  floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+
+  if (gameState !== STATE_PLAYING) {
+    for (let k in justPressed) delete justPressed[k];
+    return;
+  }
+
+  // Invulnerability & combo timers
+  if (player.invulnTimer > 0) player.invulnTimer--;
+  if (player.comboResetTimer > 0) {
+    player.comboResetTimer--;
+    if (player.comboResetTimer === 0) player.comboStep = 0;
+  }
+
+  // Player Movement
+  const moveLeft = keys['ArrowLeft'] || keys['KeyA'];
+  const moveRight = keys['ArrowRight'] || keys['KeyD'];
+  const jumpPressed = justPressed['Space'] || justPressed['KeyW'] || justPressed['ArrowUp'];
+  const atkPressed = justPressed['KeyZ'] || justPressed['KeyJ'];
+  const spinPressed = justPressed['KeyX'] || justPressed['KeyK'];
+
+  const speed = player.attackType === 4 ? 3.4 : 2.8;
+  if (player.attackTimer <= 4 || player.attackType === 4) {
+    if (moveLeft) {
+      player.vx = -speed;
+      if (player.attackTimer === 0) player.facing = -1;
+    } else if (moveRight) {
+      player.vx = speed;
+      if (player.attackTimer === 0) player.facing = 1;
+    } else {
+      player.vx *= 0.72;
+      if (Math.abs(player.vx) < 0.1) player.vx = 0;
+    }
+  } else {
+    player.vx *= 0.8;
+  }
+
+  // Jump & Double Jump
+  if (jumpPressed && player.jumpsLeft > 0) {
+    player.vy = player.jumpsLeft === 2 ? -6.9 : -6.1;
+    player.onGround = false;
+    player.jumpsLeft--;
+    sfx.jump();
+    spawnParticles(player.x + player.w/2, player.y + player.h, '#ffffff', 6, 1.8);
+  }
+
+  // Beat 'em up Attacks!
+  if (atkPressed && player.attackTimer === 0) {
+    player.comboStep = (player.comboStep % 3) + 1;
+    player.attackType = player.comboStep; // 1: Jab, 2: Bow Swipe, 3: Polka Uppercut
+    player.attackTimer = player.comboStep === 3 ? 16 : 12;
+    player.comboResetTimer = 36;
+    player.attackHitIds.clear();
+    player.vx = player.facing * (player.comboStep === 3 ? 3.2 : 1.8);
+    if (player.comboStep === 3 && player.onGround) player.vy = -2.2;
+    sfx.punch();
+  } else if (spinPressed && player.attackTimer === 0) {
+    player.attackType = 4; // Polka-Dot Hat Spin!
+    player.attackTimer = 20;
+    player.attackHitIds.clear();
+    sfx.spin();
+  }
+
+  if (player.attackTimer > 0) {
+    player.attackTimer--;
+    if (player.attackTimer === 0) player.attackType = 0;
+  }
+
+  // Gravity & Position Integration
+  player.vy += 0.34;
+  if (player.vy > 8.5) player.vy = 8.5;
+
+  const prevBottom = player.y + player.h;
+  player.x += player.vx;
+  player.y += player.vy;
+
+  // Level & Ambush Bounds
+  const minX = activeAmbush ? activeAmbush.lockLeft : 0;
+  const maxX = activeAmbush ? activeAmbush.lockRight - player.w : LEVEL_WIDTH - player.w;
+  if (player.x < minX) player.x = minX;
+  if (player.x > maxX) player.x = maxX;
+
+  // Platform Collisions
+  player.onGround = false;
+  for (const plat of platforms) {
+    if (player.x + player.w > plat.x + 3 && player.x < plat.x + plat.w - 3) {
+      // Landing on top
+      if (player.vy >= 0 && prevBottom <= plat.y + 6 && player.y + player.h >= plat.y) {
+        player.y = plat.y - player.h;
+        player.vy = 0;
+        player.onGround = true;
+        player.jumpsLeft = 2;
+      }
+    }
+  }
+
+  // Pitfall Check
+  if (player.y > canvas.height + 30) {
+    damagePlayer(2, -player.facing);
+    if (gameState === STATE_PLAYING) {
+      player.y = 120;
+      player.vy = 0;
+      // Find nearest safe platform behind
+      let safeX = activeAmbush ? activeAmbush.lockLeft + 40 : 80;
+      for (const plat of platforms) {
+        if (plat.type === 'rug' && plat.x < player.x) {
+          safeX = Math.min(plat.x + plat.w - 40, Math.max(plat.x + 20, player.x - 80));
+        }
+      }
+      player.x = safeX;
+    }
+  }
+
+  // Walk animation
+  if (Math.abs(player.vx) > 0.3 && player.onGround) {
+    player.animTimer++;
+    if (player.animTimer >= 6) {
+      player.animTimer = 0;
+      player.animFrame = (player.animFrame + 1) % 4;
+    }
+  } else {
+    player.animFrame = 0;
+  }
+
+  // Check Ambush Zone Triggers
+  if (!activeAmbush) {
+    for (const az of ambushZones) {
+      if (!az.cleared && player.x >= az.triggerX) {
+        az.active = true;
+        activeAmbush = az;
+        az.spawns.forEach(sp => window._spawnAmbushEnemy(sp.type, sp.x, sp.y, sp.min, sp.max));
+        spawnText(player.x, player.y - 25, 'BRAWL TIME!', '#ff9ec7');
+        break;
+      }
+    }
+  } else {
+    // Check if all enemies inside active ambush are defeated
+    const remaining = enemies.filter(e => e.hp > 0 && e.x >= activeAmbush.lockLeft - 30 && e.x <= activeAmbush.lockRight + 30);
+    if (remaining.length === 0) {
+      activeAmbush.cleared = true;
+      activeAmbush.active = false;
+      activeAmbush = null;
+      spawnText(player.x, player.y - 25, 'AREA CLEAR! GO ▶', '#80ed99');
+      sfx.key();
+    }
+  }
+
+  // Compute Player Attack Hitbox
+  let atkBox = null;
+  if (player.attackTimer > 0) {
+    if (player.attackType === 4) {
+      // Spin hits both sides!
+      atkBox = { x: player.x - 16, y: player.y - 2, w: player.w + 32, h: player.h + 4 };
+    } else {
+      const reach = player.attackType === 3 ? 28 : 22;
+      atkBox = {
+        x: player.facing === 1 ? player.x + player.w - 4 : player.x - reach + 4,
+        y: player.y + 2,
+        w: reach,
+        h: player.h - 4
+      };
+    }
+  }
+
+  // Update Enemies & Combat Hits
+  for (const e of enemies) {
+    if (e.hp <= 0) continue;
+    if (e.hurtTimer > 0) e.hurtTimer--;
+
+    // Check player attack hitting enemy
+    if (atkBox && !player.attackHitIds.has(e.id) && rectsOverlap(atkBox, e)) {
+      player.attackHitIds.add(e.id);
+      const dmg = player.attackType === 3 ? 2 : 1;
+      e.hp -= dmg;
+      e.hurtTimer = 14;
+      const knockDir = e.x + e.w/2 >= player.x + player.w/2 ? 1 : -1;
+      e.vx = knockDir * (player.attackType === 3 ? 4.5 : 2.6);
+      if (player.attackType === 3) e.vy = -3.8;
+      sfx.hit();
+      triggerShake(6, 3);
+      spawnParticles(e.x + e.w/2, e.y + e.h/2, '#ff9ec7', 10, 3);
+      const label = player.attackType === 3 ? `SMASH -${dmg}!` : (player.attackType === 4 ? `SPIN -${dmg}!` : `-${dmg}`);
+      spawnText(e.x + e.w/2, e.y - 8, label, '#ffd166');
+
+      if (e.hp <= 0) {
+        player.score += e.scoreVal;
+        spawnParticles(e.x + e.w/2, e.y + e.h/2, '#ffd166', 16, 3.5);
+        spawnText(e.x, e.y - 16, `+${e.scoreVal}`, '#80ed99');
+      }
+    }
+
+    if (e.hp <= 0) continue;
+
+    // Enemy AI
+    const distToPlayer = (player.x + player.w/2) - (e.x + e.w/2);
+    const absDist = Math.abs(distToPlayer);
+
+    if (e.hurtTimer === 0) {
+      if (e.type === 'beetle') {
+        e.vx = e.facing * 0.95;
+        if (e.x <= e.patrolMin) e.facing = 1;
+        if (e.x + e.w >= e.patrolMax) e.facing = -1;
+      } else if (e.type === 'brawler' || e.type === 'boss_beetle') {
+        const aggroRange = e.type === 'boss_beetle' ? 320 : 210;
+        const spd = e.type === 'boss_beetle' ? 1.25 : 1.15;
+        if (absDist < aggroRange && Math.abs(player.y - e.y) < 90) {
+          e.facing = distToPlayer >= 0 ? 1 : -1;
+          if (absDist > (e.type === 'boss_beetle' ? 34 : 24)) {
+            e.vx = e.facing * spd;
+          } else {
+            e.vx *= 0.6;
+            if (e.atkCooldown <= 0 && e.atkWindup === 0) {
+              e.atkWindup = 22; // telegraph punch/charge!
+            }
+          }
+        } else {
+          e.vx = e.facing * 0.7;
+          if (e.x <= e.patrolMin) e.facing = 1;
+          if (e.x + e.w >= e.patrolMax) e.facing = -1;
+        }
+
+        if (e.atkCooldown > 0) e.atkCooldown--;
+        if (e.atkWindup > 0) {
+          e.atkWindup--;
+          if (e.atkWindup === 6) {
+            // Execute enemy lunge
+            e.vx = e.facing * (e.type === 'boss_beetle' ? 4.2 : 3.0);
+            e.atkCooldown = 55;
+          }
+        }
+      }
+    } else {
+      e.vx *= 0.85;
+    }
+
+    // Enemy gravity & platform collision
+    e.vy += 0.34;
+    const ePrevBottom = e.y + e.h;
+    e.x += e.vx;
+    e.y += e.vy;
+
+    for (const plat of platforms) {
+      if (e.x + e.w > plat.x && e.x < plat.x + plat.w) {
+        if (e.vy >= 0 && ePrevBottom <= plat.y + 6 && e.y + e.h >= plat.y) {
+          e.y = plat.y - e.h;
+          e.vy = 0;
+        }
+      }
+    }
+
+    // Player vs Enemy interaction (Stomp or Take Damage)
+    if (rectsOverlap(player, e)) {
+      // Stomp from above (like classic platformers!)
+      if (player.vy > 0 && prevBottom <= e.y + 10 && e.type !== 'boss_beetle') {
+        player.vy = -5.5;
+        player.jumpsLeft = 2;
+        e.hp -= 2;
+        e.hurtTimer = 14;
+        sfx.hit();
+        spawnParticles(e.x + e.w/2, e.y, '#ffd166', 10);
+        spawnText(e.x, e.y - 10, 'STOMP!', '#80ed99');
+        if (e.hp <= 0) player.score += e.scoreVal;
+      } else if (e.hurtTimer === 0 && player.attackType !== 4) {
+        const knockDir = player.x + player.w/2 >= e.x + e.w/2 ? 1 : -1;
+        damagePlayer(e.type === 'boss_beetle' ? 2 : 1, knockDir);
+      }
+    }
+  }
+  enemies = enemies.filter(e => e.hp > 0);
+
+  // Collect Coins
+  for (const c of coins) {
+    if (!c.collected) {
+      const cBox = { x: c.x - 7, y: c.y - 9, w: 14, h: 18 };
+      if (rectsOverlap(player, cBox)) {
+        c.collected = true;
+        player.coins++;
+        player.score += 50;
+        sfx.coin();
+        spawnParticles(c.x, c.y, '#ff9ec7', 6, 1.6);
+        if (player.coins % 15 === 0 && player.hp < player.maxHp) {
+          player.hp++;
+          spawnText(player.x, player.y - 15, '+1 HEART!', '#ff6b9d');
+        }
+      }
+    }
+  }
+
+  // Collect Golden Key
+  if (keyItem && !keyItem.collected && rectsOverlap(player, keyItem)) {
+    keyItem.collected = true;
+    player.hasKey = true;
+    player.score += 500;
+    sfx.key();
+    spawnParticles(keyItem.x + 8, keyItem.y + 12, '#ffd166', 16, 3);
+    spawnText(keyItem.x - 10, keyItem.y - 12, 'GOT THE KEY!', '#ffd166');
+  }
+
+  // Check Exit Door
+  if (exitDoor && rectsOverlap(player, exitDoor)) {
+    if (player.hasKey) {
+      gameState = STATE_VICTORY;
+      sfx.win();
+      spawnParticles(exitDoor.x + 19, exitDoor.y + 28, '#ffd166', 30, 4);
+    } else if (globalTick % 45 === 0) {
+      spawnText(exitDoor.x - 24, exitDoor.y - 12, 'NEED GOLDEN KEY!', '#ff9ec7');
+    }
+  }
+
+  // Camera Follow
+  if (activeAmbush) {
+    const targetCam = activeAmbush.lockLeft - 20;
+    cameraX += (targetCam - cameraX) * 0.1;
+  } else {
+    const targetCam = Math.max(0, Math.min(LEVEL_WIDTH - canvas.width, player.x - canvas.width * 0.36));
+    cameraX += (targetCam - cameraX) * 0.12;
+  }
+
+  for (let k in justPressed) delete justPressed[k];
+}
+
+// ==================== PIXEL ART DRAWING ====================
+
+function drawBackground() {
+  // Soft sage-cream wall matching the reference artwork
+  ctx.fillStyle = '#d9e0d7';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Subtle retro dithering diagonal shadow band
+  ctx.fillStyle = '#ccd4ca';
+  for (let y = 0; y < 245; y += 4) {
+    for (let x = (y % 8 === 0 ? 0 : 2); x < canvas.width; x += 4) {
+      if ((x + y * 0.6 + cameraX * 0.15) % 280 < 95) {
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+  }
+
+  // Baseboard molding
+  ctx.fillStyle = '#b8afa2';
+  ctx.fillRect(0, 246, canvas.width, 14);
+  ctx.fillStyle = '#9e9588';
+  ctx.fillRect(0, 258, canvas.width, 3);
+
+  // Perspective patterned rug floor backdrop
+  ctx.fillStyle = '#8cc2c4';
+  ctx.fillRect(0, 261, canvas.width, canvas.height - 261);
+
+  // Scrolling floral & geometric rug motifs in background
+  const scrollOffset = Math.floor(cameraX * 0.65) % 160;
+  for (let rx = -scrollOffset - 160; rx < canvas.width + 160; rx += 160) {
+    // Cream border stripe
+    ctx.fillStyle = '#ebe6d8';
+    ctx.fillRect(rx + 10, 268, 140, 26);
+    ctx.fillStyle = '#5f9ea0';
+    ctx.fillRect(rx + 18, 272, 124, 18);
+    // Little pixel flower motifs
+    ctx.fillStyle = '#8a79a8';
+    ctx.fillRect(rx + 42, 277, 8, 8);
+    ctx.fillStyle = '#f4f1ea';
+    ctx.fillRect(rx + 44, 279, 4, 4);
+
+    ctx.fillStyle = '#8a79a8';
+    ctx.fillRect(rx + 110, 277, 8, 8);
+    ctx.fillStyle = '#f4f1ea';
+    ctx.fillRect(rx + 112, 279, 4, 4);
+  }
+}
+
+function drawCloud(x, y) {
+  ctx.fillStyle = '#1b1e2b';
+  ctx.fillRect(x + 8, y + 2, 36, 18);
+  ctx.fillRect(x + 2, y + 8, 48, 12);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x + 10, y + 4, 32, 14);
+  ctx.fillRect(x + 4, y + 10, 44, 8);
+  ctx.fillStyle = '#c5d6e8';
+  ctx.fillRect(x + 4, y + 15, 44, 3);
+}
+
+function drawPlant(x, y, hasFlower) {
+  // Terracotta pot
+  ctx.fillStyle = '#1b1e2b';
+  ctx.fillRect(x + 3, y + 14, 16, 12);
+  ctx.fillRect(x + 1, y + 12, 20, 4);
+  ctx.fillStyle = '#c86d44';
+  ctx.fillRect(x + 4, y + 15, 14, 10);
+  ctx.fillRect(x + 2, y + 13, 18, 2);
+
+  // Green leaves
+  ctx.fillStyle = '#1b1e2b';
+  ctx.fillRect(x + 6, y + 4, 10, 8);
+  ctx.fillStyle = '#4ea858';
+  ctx.fillRect(x + 7, y + 5, 8, 7);
+  ctx.fillRect(x + 4, y + 7, 4, 4);
+  ctx.fillRect(x + 14, y + 7, 4, 4);
+
+  if (hasFlower) {
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(x + 8, y - 1, 6, 6);
+    ctx.fillStyle = '#ff85b3';
+    ctx.fillRect(x + 9, y, 4, 4);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(x + 10, y + 1, 2, 2);
+  }
+}
+
+function drawPlatforms() {
+  for (const p of platforms) {
+    if (p.x + p.w < cameraX - 20 || p.x > cameraX + canvas.width + 20) continue;
+
+    // Dark pixel outline
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(p.x - 1, p.y - 1, p.w + 2, p.h + 2);
+
+    // Turquoise rug surface
+    ctx.fillStyle = '#53a6a8';
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+
+    // Top highlight & fringe pattern
+    ctx.fillStyle = '#8ad4d6';
+    ctx.fillRect(p.x, p.y, p.w, 3);
+
+    // Decorative cream/teal geometric zigzag trim
+    ctx.fillStyle = '#ebe6d8';
+    for (let tx = p.x + 6; tx < p.x + p.w - 8; tx += 12) {
+      ctx.fillRect(tx, p.y + 5, 6, 2);
+      ctx.fillRect(tx + 2, p.y + 7, 2, 3);
+    }
+
+    // Ornate scroll patterns on deeper rug blocks
+    if (p.h > 25) {
+      ctx.fillStyle = '#3c8285';
+      for (let bx = p.x + 14; bx < p.x + p.w - 24; bx += 36) {
+        ctx.fillRect(bx, p.y + 16, 20, 14);
+        ctx.fillStyle = '#ebe6d8';
+        ctx.fillRect(bx + 4, p.y + 20, 12, 6);
+        ctx.fillStyle = '#3c8285';
+      }
+    }
+  }
+}
+
+function drawCoin(c) {
+  if (c.collected) return;
+  const bob = Math.sin(globalTick * 0.1 + c.bobOffset) * 2.5;
+  const x = Math.round(c.x);
+  const y = Math.round(c.y + bob);
+
+  // Pink retro coin matching screenshot
+  ctx.fillStyle = '#1b1e2b';
+  ctx.fillRect(x - 6, y - 8, 12, 16);
+  ctx.fillStyle = '#ff85b3';
+  ctx.fillRect(x - 5, y - 7, 10, 14);
+  ctx.fillStyle = '#ffc2d9';
+  ctx.fillRect(x - 4, y - 6, 3, 10);
+  ctx.fillStyle = '#c94a7c';
+  ctx.fillRect(x - 1, y - 4, 2, 8);
+}
+
+function drawKeyAndDoor() {
+  // Exit Door
+  if (exitDoor) {
+    const d = exitDoor;
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(d.x - 2, d.y - 2, d.w + 4, d.h + 2);
+    ctx.fillStyle = '#7c5338';
+    ctx.fillRect(d.x, d.y, d.w, d.h);
+    // Door panels
+    ctx.fillStyle = '#5c3b26';
+    ctx.fillRect(d.x + 5, d.y + 6, d.w - 10, 18);
+    ctx.fillRect(d.x + 5, d.y + 30, d.w - 10, 20);
+    // Doorknob
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(d.x + 4, d.y + 27, 4, 4);
+
+    // Glowing keyhole lock if still locked
+    if (!player.hasKey) {
+      ctx.fillStyle = 'rgba(138, 212, 214, 0.35)';
+      ctx.fillRect(d.x + 11, d.y + 18, 16, 20);
+      ctx.fillStyle = '#1b1e2b';
+      ctx.fillRect(d.x + 16, d.y + 22, 6, 6);
+      ctx.fillRect(d.x + 17, d.y + 28, 4, 6);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(d.x + 17, d.y + 23, 4, 4);
+      ctx.fillRect(d.x + 18, d.y + 27, 2, 6);
+    } else {
+      // Open golden glow
+      ctx.fillStyle = '#80ed99';
+      ctx.fillRect(d.x + 14, d.y + 24, 10, 6);
+    }
+  }
+
+  // Floating Golden Key
+  if (keyItem && !keyItem.collected) {
+    const bob = Math.sin(globalTick * 0.1) * 3;
+    const kx = Math.round(keyItem.x);
+    const ky = Math.round(keyItem.y + bob);
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(kx + 2, ky, 12, 10);
+    ctx.fillRect(kx + 6, ky + 10, 4, 12);
+    ctx.fillRect(kx + 10, ky + 15, 4, 3);
+    ctx.fillRect(kx + 10, ky + 19, 4, 3);
+
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(kx + 4, ky + 2, 8, 6);
+    ctx.fillRect(kx + 7, ky + 8, 2, 13);
+    ctx.fillRect(kx + 9, ky + 16, 4, 2);
+    ctx.fillRect(kx + 9, ky + 20, 4, 2);
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(kx + 6, ky + 4, 4, 2);
+  }
+}
+
+// Custom Pixel Art Protagonist (Blue Polka-Dot Bucket Hat, Pink Striped Bow, White Lace Dress)
+function drawProtagonist() {
+  if (player.invulnTimer > 0 && Math.floor(player.invulnTimer / 4) % 2 === 0) return;
+
+  ctx.save();
+  const cx = Math.round(player.x + player.w / 2);
+  const cy = Math.round(player.y);
+  ctx.translate(cx, cy);
+  if (player.facing === -1) ctx.scale(-1, 1);
+
+  const bob = player.onGround && Math.abs(player.vx) > 0.3 ? (player.animFrame % 2 === 1 ? -1 : 0) : 0;
+  const legOffset = player.onGround && Math.abs(player.vx) > 0.3 ? (player.animFrame === 1 ? 3 : (player.animFrame === 3 ? -3 : 0)) : 0;
+
+  // Spin attack visual blur
+  if (player.attackType === 4) {
+    ctx.fillStyle = 'rgba(255, 158, 199, 0.45)';
+    ctx.fillRect(-26, 6, 52, 22);
+    ctx.fillStyle = 'rgba(74, 118, 168, 0.45)';
+    ctx.fillRect(-22, 2, 44, 10);
+  }
+
+  // Legs & little shoes
+  ctx.fillStyle = '#1b1e2b';
+  ctx.fillRect(-6 + legOffset, 27, 5, 7);
+  ctx.fillRect(2 - legOffset, 27, 5, 7);
+  ctx.fillStyle = '#e5b28f'; // skin
+  ctx.fillRect(-5 + legOffset, 27, 3, 4);
+  ctx.fillRect(3 - legOffset, 27, 3, 4);
+  ctx.fillStyle = '#f4f1ea'; // white shoes
+  ctx.fillRect(-5 + legOffset, 31, 4, 2);
+  ctx.fillRect(3 - legOffset, 31, 5, 2);
+
+  // White Lace Dress
+  ctx.fillStyle = '#1b1e2b';
+  ctx.fillRect(-8, 16 + bob, 16, 12);
+  ctx.fillRect(-10, 21 + bob, 20, 7);
+  ctx.fillStyle = '#f7f9fc';
+  ctx.fillRect(-7, 17 + bob, 14, 10);
+  ctx.fillRect(-9, 22 + bob, 18, 5);
+  // Subtle lace vertical pleats & shading
+  ctx.fillStyle = '#cbd6e6';
+  ctx.fillRect(-4, 18 + bob, 2, 8);
+  ctx.fillRect(2, 18 + bob, 2, 8);
+  ctx.fillRect(-8, 25 + bob, 16, 2);
+
+  // Back arm
+  ctx.fillStyle = '#1b1e2b';
+  ctx.fillRect(-10, 17 + bob, 4, 7);
+  ctx.fillStyle = '#e5b28f';
+  ctx.fillRect(-9, 18 + bob, 2, 5);
+
+  // Head & Face
+  ctx.fillStyle = '#1b1e2b';
+  ctx.fillRect(-7, 6 + bob, 14, 11);
+  ctx.fillStyle = '#f0c2a2';
+  ctx.fillRect(-6, 7 + bob, 12, 9);
+  // Rosy cheek & big dark expressive eye
+  ctx.fillStyle = '#e5989b';
+  ctx.fillRect(0, 12 + bob, 2, 2);
+  ctx.fillStyle = '#1b1e2b';
+  ctx.fillRect(2, 10 + bob, 3, 3);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(2, 10 + bob, 1, 1);
+
+  // Iconic Blue Polka-Dot Bucket Hat
+  ctx.fillStyle = '#1b1e2b';
+  ctx.fillRect(-9, 0 + bob, 18, 8);
+  ctx.fillRect(-11, 6 + bob, 22, 3); // brim
+  // Denim blue crown & brim
+  ctx.fillStyle = '#4a76a8';
+  ctx.fillRect(-8, 1 + bob, 16, 6);
+  ctx.fillRect(-10, 6 + bob, 20, 2);
+  ctx.fillStyle = '#2c4a6e'; // underside brim shadow
+  ctx.fillRect(-10, 8 + bob, 9, 1);
+
+  // White Polka Dots on hat
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(-5, 2 + bob, 1, 1);
+  ctx.fillRect(0, 2 + bob, 1, 1);
+  ctx.fillRect(5, 2 + bob, 1, 1);
+  ctx.fillRect(-7, 6 + bob, 1, 1);
+  ctx.fillRect(6, 6 + bob, 1, 1);
+
+  // Pink Striped Ribbon & Bow!
+  ctx.fillStyle = '#ff9ec7';
+  ctx.fillRect(-8, 4 + bob, 16, 2);
+  // Bow on front-side of hat
+  ctx.fillStyle = '#1b1e2b';
+  ctx.fillRect(-2, 1 + bob, 8, 5);
+  ctx.fillStyle = '#ff7eb6';
+  ctx.fillRect(-1, 2 + bob, 6, 3);
+  ctx.fillStyle = '#ffd6e7';
+  ctx.fillRect(1, 2 + bob, 2, 3);
+
+  // Front Arm & Beat 'em up Attack Pose!
+  if (player.attackType === 1 || player.attackType === 2) {
+    // Extended punch / bow-swipe
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(5, 17 + bob, 12, 5);
+    ctx.fillStyle = '#f0c2a2';
+    ctx.fillRect(6, 18 + bob, 10, 3);
+    // Pink energy slash arc
+    ctx.fillStyle = '#ff9ec7';
+    ctx.fillRect(16, 15 + bob, 6, 9);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(18, 17 + bob, 3, 5);
+  } else if (player.attackType === 3) {
+    // Polka Uppercut!
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(6, 8 + bob, 6, 12);
+    ctx.fillStyle = '#f0c2a2';
+    ctx.fillRect(7, 9 + bob, 4, 10);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(12, 5 + bob, 7, 14);
+    ctx.fillStyle = '#ff85b3';
+    ctx.fillRect(14, 7 + bob, 4, 10);
+  } else {
+    // Normal arm
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(5, 17 + bob, 4, 7);
+    ctx.fillStyle = '#f0c2a2';
+    ctx.fillRect(6, 18 + bob, 2, 5);
+  }
+
+  ctx.restore();
+}
+
+function drawEnemy(e) {
+  ctx.save();
+  const cx = Math.round(e.x + e.w / 2);
+  const cy = Math.round(e.y);
+  ctx.translate(cx, cy);
+  if (e.facing === 1) ctx.scale(-1, 1); // sprites drawn facing left by default
+
+  const flash = e.hurtTimer > 0 && Math.floor(e.hurtTimer / 2) % 2 === 0;
+
+  if (e.type === 'beetle') {
+    // Retro orange/brown beetle matching the screenshot!
+    const step = Math.floor(globalTick / 6) % 2;
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(-12, 2, 24, 12);
+    // Little legs
+    ctx.fillRect(-9 + step * 2, 14, 2, 4);
+    ctx.fillRect(-2 - step * 2, 14, 2, 4);
+    ctx.fillRect(5 + step * 2, 14, 2, 4);
+    // Antennae
+    ctx.fillRect(-15, 5, 3, 2);
+    ctx.fillRect(-15, 9, 3, 2);
+
+    // Shell
+    ctx.fillStyle = flash ? '#ffffff' : '#d97b38';
+    ctx.fillRect(-6, 3, 17, 10);
+    ctx.fillStyle = flash ? '#ffffff' : '#f4a261';
+    ctx.fillRect(-4, 4, 13, 4);
+    // Dark head
+    ctx.fillStyle = flash ? '#ffffff' : '#3d3447';
+    ctx.fillRect(-11, 4, 5, 8);
+    ctx.fillStyle = '#ff6b9d';
+    ctx.fillRect(-10, 6, 2, 2);
+  } else if (e.type === 'brawler') {
+    // Grumpy Toy Soldier / Dust Brawler (Beat 'em up enemy with HP bar)
+    const walk = Math.abs(e.vx) > 0.2 ? (Math.floor(globalTick / 6) % 2) : 0;
+    const windupOffset = e.atkWindup > 0 ? 3 : 0;
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(-11 + windupOffset, 4, 22, 26);
+    ctx.fillRect(-8, 30, 6, 4);
+    ctx.fillRect(2, 30 - walk, 6, 4);
+
+    // Purple/indigo tunic
+    ctx.fillStyle = flash ? '#ffffff' : '#5e548e';
+    ctx.fillRect(-10 + windupOffset, 12, 20, 17);
+    ctx.fillStyle = flash ? '#ffffff' : '#9f86c0';
+    ctx.fillRect(-8 + windupOffset, 14, 16, 6);
+
+    // Angry face
+    ctx.fillStyle = flash ? '#ffffff' : '#e0b1cb';
+    ctx.fillRect(-9 + windupOffset, 5, 18, 9);
+    // Angry eyes
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(-7 + windupOffset, 8, 4, 3);
+    ctx.fillRect(0 + windupOffset, 8, 4, 3);
+    ctx.fillStyle = '#ff4d6d';
+    ctx.fillRect(-6 + windupOffset, 9, 2, 2);
+
+    // Boxing glove fist
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(e.atkWindup > 6 ? 6 : -14, 16, 8, 8);
+    ctx.fillStyle = '#ff4d6d';
+    ctx.fillRect(e.atkWindup > 6 ? 7 : -13, 17, 6, 6);
+  } else if (e.type === 'boss_beetle') {
+    // Giant Armored Beetle Captain
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(-21, 2, 42, 28);
+    ctx.fillRect(-16, 30, 5, 6);
+    ctx.fillRect(-2, 30, 5, 6);
+    ctx.fillRect(12, 30, 5, 6);
+    // Horn
+    ctx.fillRect(-27, 10, 6, 5);
+    ctx.fillRect(-29, 7, 4, 5);
+
+    ctx.fillStyle = flash ? '#ffffff' : '#9b2226';
+    ctx.fillRect(-12, 4, 31, 24);
+    ctx.fillStyle = flash ? '#ffffff' : '#ca6702';
+    ctx.fillRect(-9, 6, 25, 10);
+    // Gold crown spikes
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(-6, -2, 4, 5);
+    ctx.fillRect(2, -3, 4, 6);
+    ctx.fillRect(10, -2, 4, 5);
+    // Face
+    ctx.fillStyle = '#2b2d42';
+    ctx.fillRect(-20, 8, 8, 18);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(-18, 12, 4, 4);
+  }
+
+  ctx.restore();
+
+  // Enemy mini health bar above brawlers & boss
+  if (e.maxHp > 2) {
+    const bw = e.type === 'boss_beetle' ? 44 : 26;
+    const bx = Math.round(e.x + e.w / 2 - bw / 2);
+    const by = Math.round(e.y - 9);
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
+    ctx.fillStyle = '#4a4e69';
+    ctx.fillRect(bx, by, bw, 3);
+    ctx.fillStyle = e.type === 'boss_beetle' ? '#ffd166' : '#ff6b9d';
+    ctx.fillRect(bx, by, Math.max(1, Math.round(bw * (e.hp / e.maxHp))), 3);
+  }
+}
+
+// HUD matching the exact visual vibe of the pixel mockup!
+function drawHUD() {
+  // Top-left Protagonist Portrait Box
+  ctx.fillStyle = '#1b1e2b';
+  ctx.fillRect(10, 10, 44, 44);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(12, 12, 40, 40);
+  if (portraitImg.complete) {
+    ctx.drawImage(portraitImg, 13, 13, 38, 38);
+  }
+
+  // Hearts (3 full hearts = 6 half-heart HP units)
+  for (let i = 0; i < 3; i++) {
+    const hx = 62 + i * 20;
+    const hy = 13;
+    const heartUnits = player.hp - i * 2;
+    drawPixelHeart(hx, hy, heartUnits >= 2 ? 2 : (heartUnits === 1 ? 1 : 0));
+  }
+
+  // LIVES: x3
+  drawPixelText(`LIVES: x${player.lives}`, 12, 62, 11, '#ffffff');
+
+  // Key indicator if collected
+  if (player.hasKey) {
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillRect(62, 34, 46, 16);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(63, 35, 44, 14);
+    drawPixelText('KEY OK', 67, 45, 9, '#1b1e2b', false);
+  }
+
+  // Top-right COINS & SCORE
+  const coinStr = `COINS: ${player.coins}`;
+  drawPixelText(coinStr, canvas.width - 118, 25, 11, '#ffffff');
+  // Mini pink coin icon next to counter
+  ctx.fillStyle = '#1b1e2b';
+  ctx.fillRect(canvas.width - 26, 12, 12, 16);
+  ctx.fillStyle = '#ff85b3';
+  ctx.fillRect(canvas.width - 25, 13, 10, 14);
+  ctx.fillStyle = '#ffc2d9';
+  ctx.fillRect(canvas.width - 24, 14, 3, 10);
+
+  drawPixelText(`SCORE: ${player.score}`, canvas.width - 118, 42, 10, '#ffd166');
+
+  // Ambush GO / FIGHT banner
+  if (activeAmbush) {
+    const pulse = Math.sin(globalTick * 0.2) > 0;
+    ctx.fillStyle = 'rgba(27, 30, 43, 0.8)';
+    ctx.fillRect(canvas.width / 2 - 85, 12, 170, 22);
+    drawPixelText(pulse ? 'DEFEAT ALL FOES!' : 'BRAWL LOCK!', canvas.width / 2 - 72, 27, 11, '#ff9ec7', false);
+  }
+}
+
+function drawPixelHeart(x, y, state) {
+  // state: 2 = full pink, 1 = half pink, 0 = empty dark
+  const pattern = [
+    "01100110",
+    "12211221",
+    "12222221",
+    "12222221",
+    "01222210",
+    "00122100",
+    "00011000"
+  ];
+  for (let r = 0; r < pattern.length; r++) {
+    for (let c = 0; c < pattern[r].length; c++) {
+      const ch = pattern[r][c];
+      if (ch === '0') continue;
+      if (ch === '1') {
+        ctx.fillStyle = '#1b1e2b';
+      } else {
+        if (state === 2) ctx.fillStyle = '#ff7eb6';
+        else if (state === 1 && c < 4) ctx.fillStyle = '#ff7eb6';
+        else ctx.fillStyle = '#5c4b51';
+      }
+      ctx.fillRect(x + c * 2, y + r * 2, 2, 2);
+    }
+  }
+}
+
+function drawPixelText(text, x, y, size = 12, color = '#ffffff', outline = true) {
+  ctx.font = `bold ${size}px "Courier New", monospace`;
+  if (outline) {
+    ctx.fillStyle = '#1b1e2b';
+    ctx.fillText(text, x - 1, y);
+    ctx.fillText(text, x + 1, y);
+    ctx.fillText(text, x, y - 1);
+    ctx.fillText(text, x, y + 1);
+  }
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+
+// Main Render Loop
+function draw() {
+  ctx.save();
+  if (shakeTimer > 0) {
+    const sx = (Math.random() - 0.5) * shakeIntensity * 2;
+    const sy = (Math.random() - 0.5) * shakeIntensity * 2;
+    ctx.translate(sx, sy);
+  }
+
+  drawBackground();
+
+  // World-space rendering
+  ctx.save();
+  ctx.translate(-Math.round(cameraX), 0);
+
+  for (const pr of props) {
+    if (pr.type === 'cloud') drawCloud(pr.x, pr.y);
+    else drawPlant(pr.x, pr.y, pr.type === 'plant_flower');
+  }
+
+  drawPlatforms();
+  drawKeyAndDoor();
+  coins.forEach(drawCoin);
+  enemies.forEach(drawEnemy);
+  drawProtagonist();
+
+  // Particles
+  for (const p of particles) {
+    ctx.fillStyle = p.color;
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+  }
+
+  // Floating combat/pickup text
+  for (const ft of floatingTexts) {
+    drawPixelText(ft.text, Math.round(ft.x), Math.round(ft.y), 10, ft.color);
+  }
+
+  ctx.restore();
+
+  // Screen-space HUD
+  drawHUD();
+
+  // Overlays for Title / Victory / Game Over
+  if (gameState === STATE_TITLE) {
+    ctx.fillStyle = 'rgba(22, 24, 34, 0.78)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#232736';
+    ctx.fillRect(110, 58, 420, 244);
+    ctx.strokeStyle = '#ff9ec7';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(110, 58, 420, 244);
+
+    if (portraitImg.complete) {
+      ctx.drawImage(portraitImg, 288, 74, 64, 64);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(288, 74, 64, 64);
+    }
+
+    drawPixelText('POLKA-DOT QUEST', 214, 164, 20, '#ff9ec7');
+    drawPixelText('2D PIXEL PLATFORMER & BEAT EM UP', 168, 186, 12, '#8ad4d6');
+    drawPixelText('• Defeat Beetles & Brawlers with Z Combos & X Spin!', 142, 214, 11, '#f4f1ea');
+    drawPixelText('• Find the Golden Key & unlock the Exit Door!', 156, 234, 11, '#ffd166');
+
+    if (Math.floor(globalTick / 20) % 2 === 0) {
+      drawPixelText('PRESS SPACE OR ENTER TO PLAY', 186, 276, 14, '#80ed99');
+    }
+  } else if (gameState === STATE_VICTORY) {
+    ctx.fillStyle = 'rgba(22, 24, 34, 0.8)';
+    ctx.fillRect(130, 80, 380, 200);
+    ctx.strokeStyle = '#80ed99';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(130, 80, 380, 200);
+
+    drawPixelText('STAGE CLEAR!', 234, 128, 22, '#80ed99');
+    drawPixelText(`FINAL SCORE: ${player.score}`, 232, 166, 15, '#ffd166');
+    drawPixelText(`PINK COINS COLLECTED: ${player.coins}`, 206, 192, 13, '#ff9ec7');
+    drawPixelText('PRESS R OR ENTER TO PLAY AGAIN', 186, 242, 13, '#ffffff');
+  } else if (gameState === STATE_GAMEOVER) {
+    ctx.fillStyle = 'rgba(22, 24, 34, 0.84)';
+    ctx.fillRect(140, 90, 360, 180);
+    ctx.strokeStyle = '#ff6b9d';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(140, 90, 360, 180);
+
+    drawPixelText('GAME OVER', 252, 142, 22, '#ff6b9d');
+    drawPixelText(`SCORE: ${player.score}`, 266, 176, 15, '#ffd166');
+    drawPixelText('PRESS R OR ENTER TO RETRY', 202, 226, 13, '#ffffff');
+  }
+
+  ctx.restore();
+}
+
+// Initialize & Loop
+resetPlayer();
+buildLevel();
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
